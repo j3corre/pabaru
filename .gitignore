@@ -3,6 +3,7 @@
 *.png
 !tests/fixtures/**
 !docs/img/**
+!docs/samples/**
 !assets/**
 /target-main
 *.stackdump

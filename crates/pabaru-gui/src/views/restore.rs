@@ -363,12 +363,24 @@ fn restore_card(ui: &mut Ui, m: &mut RestoreModel, actions: &mut Vec<Action>) {
                     "✔",
                     &match i18n::lang() {
                         i18n::Lang::En => format!(
-                            "Restored {} files to: {}. All checksums match.",
-                            s.files, s.target
+                            "Restored {} {} to: {}. All checksums match.",
+                            s.files,
+                            if s.files == 1 { "file" } else { "files" },
+                            s.target
                         ),
                         i18n::Lang::Cs => format!(
-                            "Obnoveno {} souborů do: {}. Všechny kontrolní součty sedí.",
-                            s.files, s.target
+                            "{} {} {} do: {}. Všechny kontrolní součty sedí.",
+                            match s.files {
+                                2..=4 => "Obnoveny",
+                                _ => "Obnoveno",
+                            },
+                            s.files,
+                            match s.files {
+                                1 => "soubor",
+                                2..=4 => "soubory",
+                                _ => "souborů",
+                            },
+                            s.target
                         ),
                     },
                     p.success,

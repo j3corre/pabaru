@@ -8,6 +8,20 @@
 
 ![Backup](docs/img/gui-backup.png)
 
+## Built for resilience, not maximum capacity
+Pabaru's priority is that a backup **still restores after the paper has been crumpled, stained or partly lost** – not squeezing the most bytes onto a sheet. It reserves a large share of every page for parity, prefers coarse dots whenever the data allows it, and spreads blocks across all pages. If you need the most data per page, see the [comparison with other tools](#alternatives) – another tool may suit you better.
+
+<img src="docs/img/crumpled-scan.jpg" alt="A scanned A4 page of a Pabaru backup that was crumpled before scanning" width="360" align="right">
+
+**A real-world test.** [docs/samples/crumpled-scan.pdf](docs/samples/crumpled-scan.pdf) is a real office scan (300 dpi, greyscale, JPEG-compressed PDF) of a printed and then crumpled page. It holds a backup of [docs/SPEC.md](docs/SPEC.md) (72 KB, 28 KB compressed) made with the default *Balanced* profile: one A4 page, 100 dpi dots, 227 data + 194 parity blocks.
+
+- About a third of the blocks were unreadable, and almost every readable block needed corrections.
+- Pabaru read 270 of the 421 blocks (227 are enough), rebuilt the 76 missing data blocks from parity, and restored `SPEC.md` **bit-for-bit identical** to the original (BLAKE3-verified).
+
+Try it: `pabaru decode docs/samples/crumpled-scan.pdf -o ./restored`, or drop the PDF into the app's *Restore* tab. This is one test with one printer and one scanner, not a guarantee – for long-term storage use the *Archival* profile and keep two copies.
+
+<br clear="right">
+
 ## Features
 - **CLI and GUI** (egui), both built on the same library, `pabaru-core`.
 - **Drag & drop folders:** the app suggests 3 layouts (Compact / Balanced / Archival) with page count and resilience.
@@ -50,7 +64,7 @@ cargo install --git https://github.com/j3corre/pabaru pabaru-gui   # GUI
 - **Backup:** drag files or folders into the window (several at once is fine). The app packs the data and offers three layouts: Compact / Balanced / Archival (page count, dot density, required scan resolution, resilience). Choose printer, scanner and paper, optionally enter a password, and save the PDF.
 - **Restore:** drag in the scanned pages (PNG/JPEG/TIFF/BMP or a PDF from the scanner). The app shows progress and a quality map of every page, and after you enter the password (if any) it restores the files next to the scans or into a chosen folder.
 
-![Restore](docs/img/gui-restore-dark.png)
+![Restore of the crumpled sample scan: the quality map shows unreadable (red) and corrected (orange) blocks, yet the file is restored and verified](docs/img/gui-restore-dark.png)
 
 ## Command line
 ```sh
@@ -107,6 +121,19 @@ Restore also accepts **PDFs from a scanner** (`pabaru decode scan.pdf -o …`).
 - Not tested yet: photos taken with a phone (perspective), wavy paper.
 - Scanner PDFs with JBIG2/CCITT/JPEG2000 images are not supported.
 
+## Alternatives
+Different tools for data on paper have different goals. In short (details, sources and caveats: [pabaru.kitai.cz/comparison](https://pabaru.kitai.cz/comparison/), as of December 2026):
+
+| You need… | Consider |
+|---|---|
+| A backup that survives crumpled, stained or lost pages; folders, encryption, verified restore, desktop app | **Pabaru** |
+| The most data per sheet (*200 kB per A4* claimed) on a good laser printer | [Optar](https://ronja.twibright.com/optar/) |
+| A restore with only standard Linux tools (`zbar`), no special program | [qr-backup](https://github.com/za3k/qr-backup) |
+| One short secret or link that any phone can scan | A QR code generator, e.g. [high-qr-code-generator.com](https://high-qr-code-generator.com/) |
+| Air-gapped transfer from a screen to a phone, colour codes | [HCC2D](https://hcc2d.com/) |
+
+Pabaru's trade-offs: it is not the densest format (about half of a page goes to parity by default), and restoring needs Pabaru or a decoder written from [docs/SPEC.md](docs/SPEC.md).
+
 ## Development
 ```sh
 cargo test --workspace
@@ -116,7 +143,7 @@ cargo run -p pabaru-gui                              # desktop app
 cargo test --release -p pabaru-scan -- --ignored     # full A4 page test
 ```
 
-The GUI is built with egui, which browser automation tools can't drive. It is tested with `egui_kittest` (interactions simulated through AccessKit), and the view-model logic is covered by unit tests. Screenshots: `PABARU_SCREENSHOTS=<folder> cargo test -p pabaru-gui -- --ignored screenshots`.
+The GUI is built with egui, which browser automation tools can't drive. It is tested with `egui_kittest` (interactions simulated through AccessKit), and the view-model logic is covered by unit tests. Screenshots (backup of `docs/SPEC.md`, restore of `docs/samples/crumpled-scan.pdf`): `PABARU_SCREENSHOTS=<folder> cargo test --release -p pabaru-gui -- --ignored screenshots`.
 
 Release packages are built by GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)) when a `v*` tag is pushed.
 

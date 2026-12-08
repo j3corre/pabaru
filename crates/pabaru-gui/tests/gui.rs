@@ -55,9 +55,13 @@ impl egui::DroppedFile for Dropped {
 }
 
 fn harness(dialogs: FakeDialogs) -> Harness<'static, PabaruApp> {
+    harness_sized(dialogs, egui::vec2(1240.0, 900.0))
+}
+
+fn harness_sized(dialogs: FakeDialogs, size: egui::Vec2) -> Harness<'static, PabaruApp> {
     set_lang(Lang::En);
     Harness::builder()
-        .with_size(egui::vec2(1240.0, 900.0))
+        .with_size(size)
         .build_eframe(move |cc| PabaruApp::with_dialogs(&cc.egui_ctx, Box::new(dialogs)))
 }
 
@@ -265,8 +269,13 @@ fn encrypted_backup_requires_password() {
     assert!(out.join("family-photos/list.txt").exists());
 }
 
-/// Saves screenshots (for a visual check of the design).
-/// Run: `PABARU_SCREENSHOTS=folder cargo test -p pabaru-gui -- --ignored screenshots`
+/// Saves screenshots (for a visual check of the design and for the docs).
+/// Run: `PABARU_SCREENSHOTS=folder cargo test --release -p pabaru-gui -- --ignored screenshots`
+///
+/// The screenshots tell one story with real data: the backup tab shows
+/// `docs/SPEC.md` (72 KB) with the default Balanced profile, and the restore
+/// tab restores `docs/samples/crumpled-scan.pdf` – a real office scan of that
+/// very backup, printed and then crumpled. Its quality map shows real damage.
 #[test]
 #[ignore]
 fn screenshots() {
@@ -282,12 +291,21 @@ fn screenshots() {
         std::env::temp_dir().join("pabaru-demo")
     };
     let _ = std::fs::remove_dir_all(&root);
-    let (_, scans) = make_scans(&root, Some("password"));
-    let folder = make_folder(&root.join("Documents"));
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let docs = root.join("Documents");
+    std::fs::create_dir_all(&docs).unwrap();
+    let spec = docs.join("SPEC.md");
+    std::fs::copy(repo.join("docs/SPEC.md"), &spec).unwrap();
+    let scans_dir = root.join("scans");
+    std::fs::create_dir_all(&scans_dir).unwrap();
+    let scan = scans_dir.join("crumpled-scan.pdf");
+    std::fs::copy(repo.join("docs/samples/crumpled-scan.pdf"), &scan).unwrap();
 
     for dark in [false, true] {
         let suffix = if dark { "dark" } else { "light" };
-        let mut h = harness(FakeDialogs::default());
+        // Tall enough to show the whole restore result, including the
+        // "blocks reconstructed" note.
+        let mut h = harness_sized(FakeDialogs::default(), egui::vec2(1240.0, 960.0));
         h.ctx.set_theme(if dark {
             egui::Theme::Dark
         } else {
@@ -296,21 +314,23 @@ fn screenshots() {
         h.run_steps(3);
         save(&mut h, &dir.join(format!("1-start-{suffix}.png")));
 
-        drop_files(&mut h, std::slice::from_ref(&folder));
+        drop_files(&mut h, std::slice::from_ref(&spec));
         wait(&mut h);
-        h.state_mut().backup.encrypt = true;
-        h.state_mut().backup.password = "password".into();
-        h.state_mut().backup.password_again = "password".into();
-        h.state_mut().backup.recompute();
         h.run_steps(3);
         save(&mut h, &dir.join(format!("2-backup-{suffix}.png")));
 
         h.get_by_label("Restore").click();
         h.run_steps(2);
         save(&mut h, &dir.join(format!("3-restore-start-{suffix}.png")));
-        drop_files(&mut h, &scans);
+        drop_files(&mut h, std::slice::from_ref(&scan));
         wait(&mut h);
+        save(&mut h, &dir.join(format!("4-restore-scanned-{suffix}.png")));
+        h.get_by_label("Restore files").click();
+        h.run_steps(1);
+        wait(&mut h);
+        assert!(matches!(h.state().restore.restore, Task::Done(_)));
         save(&mut h, &dir.join(format!("4-restore-{suffix}.png")));
+        let _ = std::fs::remove_file(scans_dir.join("SPEC.md"));
     }
     let _ = std::fs::remove_dir_all(&root);
 }

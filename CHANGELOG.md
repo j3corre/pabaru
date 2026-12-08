@@ -2,6 +2,14 @@
 
 All notable changes to Pabaru. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+### Fixed
+- GUI: the restore result now uses the correct singular/plural ("Restored 1 file"; Czech "1 soubor / 2 soubory / 5 souborů").
+
+### Documentation
+- README: resilience over capacity, a real crumpled-page scan (`docs/samples/crumpled-scan.pdf`) that restores bit-for-bit, and a comparison with alternative tools.
+- Screenshots show a backup of `docs/SPEC.md` (72 KB) and the restore of the crumpled sample scan.
+
 ## [0.3.2] – 2026-11-11
 ### Fixed
 - macOS: the app is now signed with a Developer ID and notarized by Apple, so it opens with a double-click (recent macOS versions refused to open the ad-hoc signed 0.3.1).
